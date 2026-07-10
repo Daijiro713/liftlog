@@ -229,6 +229,25 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   }
 
+  // ============ 自分で追加した種目の保存 ============
+  var CUSTOM_KEY = 'liftlog_custom_exercises_v1';
+  function loadCustomExercises() {
+    try {
+      var raw = localStorage.getItem(CUSTOM_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) { return {}; }
+  }
+  function saveCustomExercises(obj) {
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(obj));
+  }
+  var customExercises = loadCustomExercises();
+
+  // 初期種目 + 自分で追加した種目
+  function exercisesFor(part) {
+    return EXERCISES[part].concat(customExercises[part] || []);
+  }
+
   function generateId() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
     return Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -399,9 +418,17 @@
       return '<button class="tab' + (p === selectState.bodyPart ? ' active' : '') + '" data-action="tab" data-part="' + p + '">' + p + '</button>';
     }).join('');
 
+    var customList = customExercises[selectState.bodyPart] || [];
     var list = EXERCISES[selectState.bodyPart].map(function (n) {
       return '<button class="exercise-btn" data-action="pick" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + '<span class="arrow">›</span></button>';
-    }).join('');
+    }).join('') +
+    customList.map(function (n) {
+      return '<div style="display:flex;gap:0.5rem;align-items:center;">' +
+        '<button class="exercise-btn" style="flex:1;" data-action="pick" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + '<span class="arrow">›</span></button>' +
+        '<button class="delete-btn" data-action="remove-exercise" data-name="' + escapeHtml(n) + '">✕</button>' +
+      '</div>';
+    }).join('') +
+    '<button class="btn-secondary small" data-action="add-exercise">＋ 種目を追加</button>';
 
     root.innerHTML =
       '<div class="screen">' + headerHtml('種目を選ぶ', true) +
@@ -627,6 +654,27 @@
       if (!rec) return;
       var ok = window.confirm('この記録を削除しますか?\n' + rec.exerciseName + ' ' + rec.weight + 'kg × ' + rec.reps + '回 × ' + rec.sets + 'セット');
       if (ok) { deleteRecord(id); render(); }
+    }
+    else if (action === 'add-exercise') {
+      var newName = window.prompt('「' + selectState.bodyPart + '」に追加する種目名を入力してください');
+      if (!newName) return;
+      newName = newName.trim();
+      if (!newName) return;
+      if (exercisesFor(selectState.bodyPart).indexOf(newName) !== -1) {
+        alert('同じ名前の種目がすでにあります');
+        return;
+      }
+      if (!customExercises[selectState.bodyPart]) customExercises[selectState.bodyPart] = [];
+      customExercises[selectState.bodyPart].push(newName);
+      saveCustomExercises(customExercises);
+      render();
+    }
+    else if (action === 'remove-exercise') {
+      var exName = btn.getAttribute('data-name');
+      if (!window.confirm('「' + exName + '」をリストから削除しますか?\n(過去の記録は消えません)')) return;
+      customExercises[selectState.bodyPart] = (customExercises[selectState.bodyPart] || []).filter(function (x) { return x !== exName; });
+      saveCustomExercises(customExercises);
+      render();
     }
     else if (action === 'csv') {
       downloadCsv(records);
