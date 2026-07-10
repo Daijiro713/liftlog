@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="領収書">
+  <title>領収書スキャナー</title>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+      background: #F3F4F6; color: #111827;
+    }
+    .screen { display: none; min-height: 100dvh; flex-direction: column; }
+    .screen.active { display: flex; }
+    input, select, textarea { font-size: 16px !important; font-family: inherit; }
+
+    /* ---- Layout ---- */
+    .topbar {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px 12px; background: white;
+      border-bottom: 1px solid #E5E7EB;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-title { flex: 1; font-size: 17px; font-weight: 700; color: #111827; text-align: center; }
+    .back-btn { font-size: 15px; color: #3B82F6; cursor: pointer; padding: 4px 0; white-space: nowrap; }
+    .scrollable { flex: 1; overflow-y: auto; padding: 16px; }
+
+    /* ---- Buttons ---- */
+    .btn { border: none; border-radius: 12px; padding: 14px 20px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; font-family: inherit; transition: opacity 0.1s; }
+    .btn:active { opacity: 0.8; }
+    .btn-primary { background: #2563EB; color: white; }
+    .btn-secondary { background: white; color: #2563EB; border: 1.5px solid #2563EB; padding: 13px 20px; }
+    .btn-danger { background: #FEE2E2; color: #DC2626; }
+    .btn-sm { padding: 9px 14px; font-size: 14px; border-radius: 9px; }
+    .btn:disabled { background: #D1D5DB; color: #9CA3AF; cursor: default; }
+
+    /* ---- Cards / Fields ---- */
+    .card { background: white; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); margin-bottom: 12px; }
+    .field + .field { margin-top: 14px; }
+    .field-label { font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+    .field-input {
+      width: 100%; border: 1.5px solid #E5E7EB; border-radius: 10px;
+      padding: 10px 12px; background: #F9FAFB; color: #111827;
+    }
+    .field-input:focus { outline: none; border-color: #3B82F6; background: white; }
+    select.field-input {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px;
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* ---- Badge ---- */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-green { background: #D1FAE5; color: #065F46; }
+    .badge-yellow { background: #FEF3C7; color: #92400E; }
+    .badge-red { background: #FEE2E2; color: #991B1B; }
+
+    /* ---- Spinner ---- */
+    .spinner { width: 40px; height: 40px; border: 3px solid #E5E7EB; border-top-color: #3B82F6; border-radius: 50%; animation: spin 0.75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- FAB (camera button) ---- */
+    .fab {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+      background: #2563EB; color: white; border: none; border-radius: 30px;
+      padding: 16px 28px; font-size: 17px; font-weight: 700;
+      box-shadow: 0 4px 20px rgba(37,99,235,0.45);
+      display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap;
+    }
+    .fab:active { transform: translateX(-50%) scale(0.96); }
+
+    /* ---- Receipt list item ---- */
+    .receipt-row {
+      display: flex; align-items: center; gap: 12px;
+      background: white; border-radius: 14px; padding: 13px 14px;
+      margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); cursor: pointer;
+    }
+    .receipt-row:active { background: #F9FAFB; }
+    .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 9px; background: #F3F4F6; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px; }
+
+    /* ---- Toast ---- */
+    #toast {
+      display: none; position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+      background: rgba(17,24,39,0.9); color: white; padding: 11px 18px;
+      border-radius: 12px; font-size: 14px; font-weight: 500; white-space: nowrap; z-index: 999;
+    }
+
+    /* ---- Empty state ---- */
+    .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; }
+
+    /* ---- Export footer ---- */
+    .export-footer { padding: 14px 16px; background: white; border-top: 1px solid #E5E7EB; }
+  </style>
+</head>
+<body>
+
+<!-- ===================== SETUP ===================== -->
+<div id="screen-setup" class="screen active" style="background:#F3F4F6;">
+  <div style="flex:1; padding: 48px 24px 32px; display:flex; flex-direction:column; justify-content:center; max-width: 480px; margin: 0 auto; width:100%;">
+    <div style="font-size:56px; text-align:center; margin-bottom:12px;">🧾</div>
+    <h1 style="font-size:26px; font-weight:800; text-align:center; margin-bottom:8px;">領収書スキャナー</h1>
+    <p style="text-align:center; color:#6B7280; font-size:15px; margin-bottom:36px; line-height:1.6;">
+      領収書を撮るだけで仕訳を自動作成。<br>MoneyForward クラウド会計にCSVで取り込めます。
+    </p>
+
+    <div class="card">
+      <div class="field-label" style="margin-bottom:8px;">Anthropic API キー</div>
+      <input type="password" id="api-key-input" class="field-input" placeholder="sk-ant-api03-..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <p style="font-size:12px; color:#9CA3AF; margin-top:8px; line-height:1.5;">
+        APIキーはこのデバイスにのみ保存されます。<br>
+        取得先: <strong style="color:#3B82F6;">console.anthropic.com</strong>
+      </p>
+    </div>
+
+    <button class="btn btn-primary" onclick="saveApiKey()">はじめる</button>
+  </div>
+</div>
+
+<!-- ===================== HOME ===================== -->
+<div id="screen-home" class="screen">
+  <div class="topbar">
+    <div class="topbar-title">領収書スキャナー</div>
+    <button onclick="showScreen('screen-export')" style="background:none; border:none; cursor:pointer; color:#3B82F6; font-size:14px; font-weight:600; position:relative; font-family:inherit;">
+      一覧
+      <span id="home-badge" style="display:none; position:absolute; top:-6px; right:-8px; background:#EF4444; color:white; font-size:10px; font-weight:700; border-radius:999px; padding:1px 5px; min-width:16px; text-align:center;"></span>
+    </button>
+    <button onclick="showSettings()" style="background:none; border:none; cursor:pointer; font-size:18px;">⚙️</button>
+  </div>
+
+  <div class="scrollable" id="home-list" style="padding-bottom: 100px;"></div>
+
+  <label for="camera-input" class="fab">
+    <span>📷</span><span>撮影して追加</span>
+  </label>
+  <input type="file" id="camera-input" accept="image/*" style="display:none;" onchange="handleCapture(event)">
+</div>
+
+<!-- ===================== PROCESSING ===================== -->
+<div id="screen-processing" class="screen" style="background:white; align-items:center; justify-content:center;">
+  <div style="text-align:center;">
+    <div class="spinner" style="margin: 0 auto 24px;"></div>
+    <div style="font-size:18px; font-weight:700; margin-bottom:8px;">AIが解析中...</div>
+    <div style="font-size:14px; color:#9CA3AF;">日付・金額・勘定科目を読み取っています</div>
+  </div>
+</div>
+
+<!-- ===================== REVIEW ===================== -->
+<div id="screen-review" class="screen" style="background:#F3F4F6;">
+  <div class="topbar">
+    <span class="back-btn" onclick="discardConfirm()">← 戻る</span>
+    <div class="topbar-title">仕訳を確認・編集</div>
+    <span style="width:48px;"></span>
+  </div>
+
+  <div class="scrollable" style="padding-bottom: 16px;">
+    <!-- Image preview -->
+    <div style="background:#E5E7EB; border-radius:12px; overflow:hidden; max-height:160px; display:flex; align-items:center; justify-content:center; margin-bottom:12px;">
+      <img id="review-img" style="max-width:100%; max-height:160px; object-fit:contain; display:block;">
+    </div>
+
+    <!-- AI confidence -->
+    <div id="review-badge" style="margin-bottom:14px;"></div>
+
+    <!-- Basic info -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">日付</div>
+        <input type="date" id="f-date" class="field-input">
+      </div>
+      <div class="field">
+        <div class="field-label">取引先・店舗名</div>
+        <input type="text" id="f-vendor" class="field-input" placeholder="例: スターバックス渋谷店">
+      </div>
+      <div class="field row2">
+        <div>
+          <div class="field-label">金額（税込）</div>
+          <input type="number" id="f-amount" class="field-input" placeholder="1100">
+        </div>
+        <div>
+          <div class="field-label">支払方法</div>
+          <select id="f-payment" class="field-input">
+            <option value="現金">現金</option>
+            <option value="未払金">クレジットカード</option>
+            <option value="前払費用">電子マネー / ICカード</option>
+            <option value="普通預金">銀行振込</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Journal entry -->
+    <div class="card">
+      <div class="field">
+        <div class="field-label">借方勘定科目（費用の種類）</div>
+        <select id="f-debit" class="field-input">
+          <option value="旅費交通費">旅費交通費</option>
+          <option value="会議費">会議費</option>
+          <option value="交際費">交際費</option>
+          <option value="消耗品費">消耗品費</option>
+          <option value="事務用品費">事務用品費</option>
+          <option value="通信費">通信費</option>
+          <option value="水道光熱費">水道光熱費</option>
+          <option value="新聞図書費">新聞図書費</option>
+          <option value="福利厚生費">福利厚生費</option>
+          <option value="外注費">外注費</option>
+          <option value="広告宣伝費">広告宣伝費</option>
+          <option value="地代家賃">地代家賃</option>
+          <option value="保険料">保険料</option>
+          <option value="修繕費">修繕費</option>
+          <option value="雑費">雑費</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-label">消費税区分</div>
+        <select id="f-tax" class="field-input">
+          <option value="課税仕入10%">課税仕入10%（標準税率）</option>
+          <option value="課税仕入8%(軽)">課税仕入8%（軽減税率 / 食品・飲料）</option>
+          <option value="対象外">対象外</option>
+          <option value="不課税仕入">不課税仕入</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-label">摘要（メモ）</div>
+        <input type="text" id="f-desc" class="field-input" placeholder="例: ランチミーティング">
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-secondary" onclick="discardConfirm()" style="flex:1;">破棄</button>
+      <button class="btn btn-primary" onclick="saveReceipt()" style="flex:2;">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== EXPORT ===================== -->
+<div id="screen-export" class="screen" style="background:#F3F4F6;">
+  <div class="topbar">
+    <span class="back-btn" onclick="showScreen('screen-home')">← 戻る</span>
+    <div class="topbar-title">保存済み仕訳</div>
+    <button onclick="clearAllConfirm()" style="background:none; border:none; cursor:pointer; color:#EF4444; font-size:13px; font-weight:600; font-family:inherit;">全削除</button>
+  </div>
+
+  <div class="scrollable" id="export-list" style="padding-bottom: 96px;"></div>
+
+  <div class="export-footer">
+    <button class="btn btn-primary" id="export-btn" onclick="downloadCSV()">
+      📥　MoneyForward用 CSV をダウンロード
+    </button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ===================== STATE =====================
+const STORAGE_KEY = 'receipt_scanner_v1';
+const API_KEY_STORAGE = 'receipt_api_key';
+
+const DEBIT_ACCOUNTS = [
+  '旅費交通費','会議費','交際費','消耗品費','事務用品費',
+  '通信費','水道光熱費','新聞図書費','福利厚生費','外注費',
+  '広告宣伝費','地代家賃','保険料','修繕費','雑費'
+];
+
+let app = {
+  apiKey: localStorage.getItem(API_KEY_STORAGE) || '',
+  receipts: [],
+  editingId: null,
+  currentImageUrl: null,
+};
+
+function loadReceipts() {
+  try { app.receipts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch { app.receipts = []; }
+}
+function saveReceipts() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(app.receipts));
+}
+
+// ===================== NAV =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'screen-home') renderHome();
+  if (id === 'screen-export') renderExport();
+}
+
+// ===================== INIT =====================
+function init() {
+  loadReceipts();
+  if (app.apiKey) {
+    showScreen('screen-home');
+  } else {
+    showScreen('screen-setup');
+  }
+}
+
+// ===================== SETUP =====================
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key.startsWith('sk-ant-')) {
+    showToast('⚠️ 有効なAPIキーを入力してください（sk-ant- から始まります）');
+    return;
+  }
+  app.apiKey = key;
+  localStorage.setItem(API_KEY_STORAGE, key);
+  showScreen('screen-home');
+}
+
+function showSettings() {
+  if (confirm('APIキーを変更しますか？\n変更すると現在のキーが削除されます。')) {
+    app.apiKey = '';
+    localStorage.removeItem(API_KEY_STORAGE);
+    document.getElementById('api-key-input').value = '';
+    showScreen('screen-setup');
+  }
+}
+
+// ===================== IMAGE =====================
+async function handleCapture(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+
+  showScreen('screen-processing');
+
+  try {
+    const { base64, mimeType, url } = await resizeImage(file);
+    app.currentImageUrl = url;
+    app.editingId = null;
+
+    const data = await analyzeImage(base64, mimeType);
+    fillForm(data, url);
+    showScreen('screen-review');
+  } catch (err) {
+    showScreen('screen-home');
+    showToast('❌ ' + (err.message || '解析に失敗しました'));
+  }
+}
+
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const MAX = 1600;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          if (w >= h) { h = Math.round(h * MAX / w); w = MAX; }
+          else { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const url = canvas.toDataURL('image/jpeg', 0.85);
+        resolve({ base64: url.split(',')[1], mimeType: 'image/jpeg', url });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ===================== CLAUDE API =====================
+async function analyzeImage(base64, mimeType) {
+  const prompt = `この画像は日本の領収書またはレシートです。以下のJSON形式のみで回答してください（説明文・コードブロック不要）：
+
+{
+  "date": "YYYY/MM/DD（不明はnull）",
+  "vendor": "店舗名・取引先名",
+  "total": 数値（税込合計金額）,
+  "payment": "現金|クレジットカード|電子マネー|不明",
+  "description": "品目や内容を30文字以内で",
+  "debit_account": "勘定科目（下記から選ぶ）",
+  "tax_category": "課税仕入10%|課税仕入8%(軽)|対象外|不課税仕入",
+  "confidence": "high|medium|low"
+}
+
+勘定科目の選び方：
+- 電車・バス・タクシー・飛行機・ガソリン・駐車場・ホテル・宿泊 → 旅費交通費
+- 飲食店・カフェ・ランチ（ビジネス利用） → 会議費
+- 取引先の接待・贈答 → 交際費
+- 社内行事・社員向け飲食 → 福利厚生費
+- 文具・消耗品・日用品 → 消耗品費
+- 書籍・雑誌・新聞 → 新聞図書費
+- 郵便・宅配・電話・インターネット → 通信費
+- その他 → 雑費
+
+JSONのみ返してください。`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': app.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 512,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64 } },
+          { type: 'text', text: prompt }
+        ]
+      }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error('APIキーが無効です。設定を確認してください。');
+    if (res.status === 429) throw new Error('API利用上限に達しました。しばらく待ってから再試行してください。');
+    throw new Error(err.error?.message || `APIエラー (${res.status})`);
+  }
+
+  const result = await res.json();
+  const text = result.content?.[0]?.text?.trim() || '';
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('AIの応答を解析できませんでした。もう一度お試しください。');
+  return JSON.parse(match[0]);
+}
+
+// ===================== FORM =====================
+function fillForm(data, imageUrl) {
+  document.getElementById('review-img').src = imageUrl || '';
+
+  // Date
+  if (data.date) {
+    document.getElementById('f-date').value = data.date.replace(/\//g, '-');
+  } else {
+    document.getElementById('f-date').value = '';
+  }
+
+  document.getElementById('f-vendor').value = data.vendor || '';
+  document.getElementById('f-amount').value = data.total || '';
+
+  // Payment method → credit account
+  const payMap = { 'クレジットカード': '未払金', '電子マネー': '前払費用' };
+  document.getElementById('f-payment').value = payMap[data.payment] || '現金';
+
+  // Debit account
+  const debitSel = document.getElementById('f-debit');
+  if (data.debit_account && DEBIT_ACCOUNTS.includes(data.debit_account)) {
+    debitSel.value = data.debit_account;
+  }
+
+  // Tax category
+  const taxSel = document.getElementById('f-tax');
+  const taxOpt = Array.from(taxSel.options).find(o => o.value === data.tax_category);
+  if (taxOpt) taxSel.value = data.tax_category;
+
+  document.getElementById('f-desc').value = data.description || data.vendor || '';
+
+  // Confidence badge
+  const badges = {
+    high:   '<span class="badge badge-green">✓ AI精度：高（内容を確認してください）</span>',
+    medium: '<span class="badge badge-yellow">△ AI精度：中（要確認・修正推奨）</span>',
+    low:    '<span class="badge badge-red">✕ AI精度：低（手動で確認してください）</span>',
+  };
+  document.getElementById('review-badge').innerHTML = badges[data.confidence] || '';
+}
+
+function discardConfirm() {
+  if (confirm('この仕訳を破棄しますか？')) showScreen('screen-home');
+}
+
+// ===================== SAVE =====================
+function saveReceipt() {
+  const date = document.getElementById('f-date').value;
+  const amount = parseInt(document.getElementById('f-amount').value) || 0;
+  if (!date) { showToast('⚠️ 日付を入力してください'); return; }
+  if (!amount) { showToast('⚠️ 金額を入力してください'); return; }
+
+  const entry = {
+    id: app.editingId || String(Date.now()),
+    date: date.replace(/-/g, '/'),
+    vendor: document.getElementById('f-vendor').value || '不明',
+    amount,
+    payment: document.getElementById('f-payment').value,
+    debitAccount: document.getElementById('f-debit').value,
+    taxCategory: document.getElementById('f-tax').value,
+    description: document.getElementById('f-desc').value,
+    imageUrl: app.currentImageUrl,
+    savedAt: new Date().toISOString(),
+  };
+
+  if (app.editingId) {
+    const idx = app.receipts.findIndex(r => r.id === app.editingId);
+    if (idx >= 0) app.receipts[idx] = entry; else app.receipts.unshift(entry);
+  } else {
+    app.receipts.unshift(entry);
+  }
+
+  saveReceipts();
+  showToast('✓ 保存しました');
+  showScreen('screen-home');
+}
+
+function editEntry(id) {
+  const r = app.receipts.find(r => r.id === id);
+  if (!r) return;
+  app.editingId = id;
+  app.currentImageUrl = r.imageUrl;
+  fillForm({
+    date: r.date, vendor: r.vendor, total: r.amount,
+    payment: (r.payment === '未払金' ? 'クレジットカード' : r.payment === '前払費用' ? '電子マネー' : r.payment),
+    description: r.description, debit_account: r.debitAccount, tax_category: r.taxCategory,
+  }, r.imageUrl);
+  document.getElementById('review-badge').innerHTML = '';
+  showScreen('screen-review');
+}
+
+function deleteEntry(id) {
+  if (!confirm('この仕訳を削除しますか？')) return;
+  app.receipts = app.receipts.filter(r => r.id !== id);
+  saveReceipts();
+  showToast('削除しました');
+  renderExport();
+}
+
+function clearAllConfirm() {
+  if (app.receipts.length === 0) { showToast('仕訳がありません'); return; }
+  if (confirm(`${app.receipts.length}件の仕訳をすべて削除しますか？\nこの操作は元に戻せません。`)) {
+    app.receipts = [];
+    saveReceipts();
+    renderExport();
+    showToast('すべて削除しました');
+  }
+}
+
+// ===================== RENDER =====================
+function renderHome() {
+  const list = document.getElementById('home-list');
+  const badge = document.getElementById('home-badge');
+  const n = app.receipts.length;
+
+  badge.textContent = n;
+  badge.style.display = n > 0 ? 'inline' : 'none';
+
+  if (n === 0) {
+    list.innerHTML = `
+      <div class="empty">
+        <div style="font-size:64px; margin-bottom:16px;">🧾</div>
+        <div style="font-size:18px; font-weight:700; margin-bottom:8px;">領収書を追加しよう</div>
+        <div style="font-size:14px; color:#9CA3AF; line-height:1.6;">
+          下のボタンをタップして<br>撮影またはギャラリーから選択
+        </div>
+      </div>`;
+    return;
+  }
+
+  const recent = app.receipts.slice(0, 15);
+  const total = app.receipts.reduce((s, r) => s + (r.amount || 0), 0);
+
+  list.innerHTML = `
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:14px; color:#6B7280;">${n}件・合計</span>
+        <span style="font-size:22px; font-weight:800;">¥${total.toLocaleString()}</span>
+      </div>
+    </div>
+    <div style="font-size:12px; font-weight:700; color:#9CA3AF; margin-bottom:8px; letter-spacing:0.06em;">最近の仕訳</div>
+    ${recent.map(r => `
+      <div class="receipt-row" onclick="editEntry('${r.id}')">
+        <div class="thumb">
+          ${r.imageUrl ? `<img src="${r.imageUrl}" alt="">` : '🧾'}
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${r.vendor}</div>
+          <div style="font-size:12px; color:#9CA3AF; margin-top:2px;">${r.date} · ${r.debitAccount}</div>
+        </div>
+        <div style="font-size:15px; font-weight:700; margin-left:8px; flex-shrink:0;">¥${(r.amount||0).toLocaleString()}</div>
+      </div>`).join('')}
+    ${n > 15 ? `<div style="text-align:center; padding:12px; color:#9CA3AF; font-size:13px;">他 ${n - 15} 件は一覧で確認</div>` : ''}
+    <div style="height:80px;"></div>
+  `;
+}
+
+function renderExport() {
+  const list = document.getElementById('export-list');
+  const btn = document.getElementById('export-btn');
+
+  if (app.receipts.length === 0) {
+    list.innerHTML = `
+      <div class="empty">
+        <div style="font-size:48px; margin-bottom:12px;">📋</div>
+        <div style="font-size:16px; font-weight:700;">仕訳がありません</div>
+        <div style="font-size:14px; color:#9CA3AF; margin-top:4px;">ホームから領収書を追加してください</div>
+      </div>`;
+    btn.disabled = true;
+    return;
+  }
+
+  btn.disabled = false;
+
+  // Group by month
+  const byMonth = {};
+  app.receipts.forEach(r => {
+    const m = (r.date || '----/--').substring(0, 7);
+    if (!byMonth[m]) byMonth[m] = [];
+    byMonth[m].push(r);
+  });
+
+  const total = app.receipts.reduce((s, r) => s + (r.amount || 0), 0);
+
+  list.innerHTML = `
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:14px; color:#6B7280;">${app.receipts.length}件・合計</span>
+        <span style="font-size:22px; font-weight:800;">¥${total.toLocaleString()}</span>
+      </div>
+    </div>
+    ${Object.entries(byMonth).sort((a,b) => b[0].localeCompare(a[0])).map(([month, rows]) => `
+      <div style="font-size:12px; font-weight:700; color:#9CA3AF; margin: 14px 0 8px; letter-spacing:0.06em;">${month.replace('/', '年')}月</div>
+      ${rows.map(r => `
+        <div style="background:white; border-radius:14px; padding:14px; margin-bottom:8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;">
+            <div style="font-size:15px; font-weight:600; flex:1;">${r.vendor}</div>
+            <div style="font-size:15px; font-weight:700; margin-left:8px;">¥${(r.amount||0).toLocaleString()}</div>
+          </div>
+          <div style="font-size:12px; color:#9CA3AF; margin-bottom:10px;">${r.date} · ${r.debitAccount} · ${r.taxCategory}</div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="editEntry('${r.id}')" style="flex:1;">編集</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteEntry('${r.id}')" style="flex:1;">削除</button>
+          </div>
+        </div>`).join('')}
+    `).join('')}
+    <div style="height:80px;"></div>
+  `;
+}
+
+// ===================== CSV =====================
+function downloadCSV() {
+  if (app.receipts.length === 0) { showToast('仕訳がありません'); return; }
+
+  const headers = [
+    '日付','借方勘定科目','借方補助科目','借方税区分','借方金額(円)',
+    '貸方勘定科目','貸方補助科目','貸方税区分','貸方金額(円)',
+    '摘要','タグ','メモ','決算整理仕訳'
+  ];
+
+  const rows = [...app.receipts]
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+    .map(r => [
+      r.date || '',
+      r.debitAccount || '',
+      '',
+      r.taxCategory || '課税仕入10%',
+      r.amount || '',
+      r.payment || '現金',
+      '',
+      '',
+      r.amount || '',
+      r.description || r.vendor || '',
+      '',
+      '',
+      ''
+    ]);
+
+  const csv = '﻿' + [headers, ...rows]
+    .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))
+    .join('\r\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `仕訳_${new Date().toISOString().slice(0,10).replace(/-/g,'')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  showToast(`📥 ${app.receipts.length}件のCSVをダウンロードしました`);
+}
+
+// ===================== TOAST =====================
+let _toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2800);
+}
+
+// ===================== START =====================
+init();
+</script>
+</body>
+</html>
