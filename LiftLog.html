@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>LiftLog</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      background-color: #0a0a0a;
+      color: #fafafa;
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
+    }
+    button { font-family: inherit; border: none; cursor: pointer; color: inherit; background: none; }
+    input, textarea, select { font-family: inherit; border: none; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .app { max-width: 28rem; margin: 0 auto; min-height: 100vh; }
+    .px { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .screen { padding-bottom: 2.5rem; }
+
+    .header {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; height: 3.5rem;
+      border-bottom: 1px solid #262626;
+      background: rgba(10,10,10,0.92); backdrop-filter: blur(8px);
+      padding: 0 0.5rem;
+    }
+    .header .back {
+      display: flex; align-items: center; height: 3rem; padding: 0 0.75rem;
+      border-radius: 0.75rem; color: #d4d4d4; font-size: 1rem;
+    }
+    .header .back:active { background: #262626; }
+    .header h1 { flex: 1; text-align: center; font-size: 1rem; font-weight: 600; }
+    .header .spacer { width: 4rem; }
+
+    .card { border-radius: 1rem; background: #171717; padding: 1.25rem; }
+    .card-sm { border-radius: 1rem; background: #171717; padding: 1rem; }
+    .label { font-size: 0.875rem; color: #a3a3a3; }
+    .muted { color: #737373; }
+
+    .btn-primary {
+      display: block; width: 100%; border-radius: 1rem; background: #fff; color: #000;
+      padding: 1.25rem 0; font-size: 1.125rem; font-weight: 700; text-align: center;
+    }
+    .btn-primary:active { background: #d4d4d4; }
+    .btn-secondary {
+      display: block; width: 100%; border-radius: 1rem; background: #262626; color: #fff;
+      padding: 1.25rem 0; font-size: 1.125rem; font-weight: 600; text-align: center;
+    }
+    .btn-secondary:active { background: #404040; }
+    .btn-secondary.small { padding: 1rem 0; font-size: 1rem; }
+
+    .tabs { display: flex; gap: 0.5rem; overflow-x: auto; padding: 1rem 1.25rem 0; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex-shrink: 0; border-radius: 9999px; padding: 0.75rem 1.25rem;
+      font-size: 1rem; font-weight: 600; background: #262626; color: #d4d4d4;
+    }
+    .tab.active { background: #fff; color: #000; }
+
+    .exercise-btn {
+      display: flex; width: 100%; align-items: center; justify-content: space-between;
+      border-radius: 1rem; background: #171717; padding: 1.25rem;
+      text-align: left; font-size: 1.125rem; font-weight: 500; color: #fff;
+    }
+    .exercise-btn:active { background: #262626; }
+    .exercise-btn .arrow { color: #737373; }
+
+    .stepper { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
+    .stepper button {
+      height: 3.5rem; width: 3.5rem; flex-shrink: 0; border-radius: 0.75rem;
+      background: #262626; color: #fff; font-size: 1.5rem; font-weight: 700;
+    }
+    .stepper button:active { background: #404040; }
+    .stepper input {
+      height: 3.5rem; width: 100%; border-radius: 0.75rem; background: #262626;
+      text-align: center; font-size: 1.5rem; font-weight: 700; color: #fff; outline: none;
+    }
+    .stepper input:focus { box-shadow: 0 0 0 2px #fff; }
+
+    textarea.memo {
+      margin-top: 0.5rem; width: 100%; resize: none; border-radius: 0.75rem;
+      background: #262626; padding: 0.75rem; font-size: 1rem; color: #fff; outline: none;
+    }
+    textarea.memo::placeholder { color: #737373; }
+    textarea.memo:focus { box-shadow: 0 0 0 2px #fff; }
+
+    select.exercise-select {
+      margin-top: 0.5rem; height: 3.5rem; width: 100%; border-radius: 0.75rem;
+      background: #262626; padding: 0 1rem; font-size: 1.125rem; font-weight: 600;
+      color: #fff; outline: none;
+      -webkit-appearance: none; appearance: none;
+    }
+
+    .toast-wrap { position: fixed; left: 0; right: 0; bottom: 2.5rem; display: flex; justify-content: center; pointer-events: none; z-index: 20; }
+    .toast {
+      border-radius: 9999px; background: #fff; color: #000; padding: 0.75rem 1.5rem;
+      font-size: 1rem; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+
+    .chip { border-radius: 9999px; background: #262626; padding: 0.125rem 0.5rem; font-size: 0.75rem; color: #a3a3a3; margin-left: 0.5rem; }
+    .recent-chip { border-radius: 9999px; background: #262626; padding: 0.5rem 1rem; font-size: 0.875rem; color: #e5e5e5; }
+    .delete-btn { flex-shrink: 0; border-radius: 0.75rem; padding: 0.5rem 0.75rem; font-size: 0.875rem; color: #737373; }
+    .delete-btn:active { background: #262626; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .center-empty { padding-top: 4rem; text-align: center; color: #737373; line-height: 1.8; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    .stack-sm { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .chart-svg { width: 100%; height: auto; display: block; margin-top: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="app"><div id="root"></div></div>
+
+  <script>
+  'use strict';
+
+  // ================================================================
+  // [LOGIC-START] 純粋なロジック(計算・集計・CSV)
+  // ================================================================
+
+  // 部位ごとの初期種目リスト(種目を追加したいときはここを編集)
+  var EXERCISES = {
+    '胸': ['ベンチプレス', 'インクラインベンチプレス', 'ダンベルプレス', 'チェストプレス'],
+    '背中': ['デッドリフト', 'ラットプルダウン', 'シーテッドロー', 'ワンハンドロー'],
+    '脚': ['スクワット', 'レッグプレス', 'レッグカール', 'レッグエクステンション'],
+    '肩': ['ショルダープレス', 'サイドレイズ', 'リアレイズ'],
+    '腕': ['アームカール', 'トライセプスプレスダウン'],
+    '体幹': ['プランク', 'アブローラー'],
+  };
+  var BODY_PARTS = Object.keys(EXERCISES);
+
+  // 総ボリューム = 重量 × 回数 × セット数
+  function calcVolume(weight, reps, sets) { return weight * reps * sets; }
+
+  // 推定1RM = 重量 × (1 + 回数 / 30)
+  function calcOneRepMax(weight, reps) { return Math.round(weight * (1 + reps / 30) * 10) / 10; }
+
+  function todayString() {
+    var d = new Date();
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  function formatDateJa(dateStr) {
+    var p = dateStr.split('-').map(Number);
+    var week = ['日', '月', '火', '水', '木', '金', '土'][new Date(p[0], p[1] - 1, p[2]).getDay()];
+    return p[0] + '年' + p[1] + '月' + p[2] + '日(' + week + ')';
+  }
+
+  function formatDateShort(dateStr) {
+    var p = dateStr.split('-').map(Number);
+    return p[1] + '/' + p[2];
+  }
+
+  function formatNumber(n) { return n.toLocaleString('ja-JP'); }
+
+  // HTMLに埋め込んでも安全なように特殊文字を変換(メモ欄用)
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // 日付ごとに「最大重量・総ボリューム・最大推定1RM」を集計
+  function aggregateByDate(records) {
+    var map = {};
+    var dates = [];
+    records.forEach(function (r) {
+      if (!map[r.date]) { map[r.date] = { maxWeight: 0, volume: 0, oneRM: 0 }; dates.push(r.date); }
+      var cur = map[r.date];
+      cur.maxWeight = Math.max(cur.maxWeight, r.weight);
+      cur.volume += r.volume;
+      cur.oneRM = Math.max(cur.oneRM, r.estimatedOneRepMax);
+    });
+    dates.sort();
+    return dates.map(function (d) {
+      return { date: formatDateShort(d), maxWeight: map[d].maxWeight, volume: map[d].volume, oneRM: map[d].oneRM };
+    });
+  }
+
+  // CSVのセルをエスケープ
+  function escapeCell(value) {
+    var s = String(value);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  // 記録一覧 → CSV文字列
+  function buildCsv(records) {
+    var header = ['日付', '部位', '種目名', '重量(kg)', '回数', 'セット数', 'ボリューム', '推定1RM', 'メモ'];
+    var rows = records.map(function (r) {
+      return [r.date, r.bodyPart, r.exerciseName, r.weight, r.reps, r.sets, r.volume, r.estimatedOneRepMax, r.memo];
+    });
+    return [header].concat(rows).map(function (row) { return row.map(escapeCell).join(','); }).join('\n');
+  }
+
+  // グラフの縦軸の上限をキリのいい数字にする
+  function niceCeil(v) {
+    if (v <= 0) return 10;
+    var pow = Math.pow(10, Math.floor(Math.log10(v)));
+    var f = v / pow;
+    var nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nf * pow;
+  }
+
+  // ================================================================
+  // [LOGIC-END]
+  // ================================================================
+
+  // ============ localStorage保存 ============
+  var STORAGE_KEY = 'liftlog_records_v1';
+  function loadRecords() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) { return []; }
+  }
+  function saveRecords(records) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  // ============ 自分で追加した種目の保存 ============
+  var CUSTOM_KEY = 'liftlog_custom_exercises_v1';
+  function loadCustomExercises() {
+    try {
+      var raw = localStorage.getItem(CUSTOM_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) { return {}; }
+  }
+  function saveCustomExercises(obj) {
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(obj));
+  }
+  var customExercises = loadCustomExercises();
+
+  // 初期種目 + 自分で追加した種目
+  function exercisesFor(part) {
+    return EXERCISES[part].concat(customExercises[part] || []);
+  }
+
+  function generateId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now() + '-' + Math.random().toString(36).slice(2);
+  }
+
+  // ============ CSVダウンロード ============
+  function downloadCsv(records) {
+    var csv = buildCsv(records);
+    // Excelで文字化けしないようBOM付きUTF-8にする
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'liftlog_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ============ SVG折れ線グラフを自前で描画 ============
+  function lineChartSvg(data, key, unit, refY, refLabel) {
+    if (data.length === 0) {
+      return '<p class="muted" style="padding:2.5rem 0;text-align:center;font-size:0.875rem;">まだデータがありません</p>';
+    }
+    var W = 340, H = 210, padL = 46, padR = 14, padT = 18, padB = 26;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+
+    var values = data.map(function (d) { return d[key]; });
+    var maxV = Math.max.apply(null, values);
+    if (refY) maxV = Math.max(maxV, refY);
+    var yMax = niceCeil(maxV * 1.08);
+
+    function x(i) { return data.length === 1 ? padL + innerW / 2 : padL + (innerW * i) / (data.length - 1); }
+    function y(v) { return padT + innerH - (innerH * v) / yMax; }
+
+    var s = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
+
+    // 横グリッド線と縦軸ラベル(0, 1/4, 2/4, 3/4, 最大)
+    for (var t = 0; t <= 4; t++) {
+      var v = (yMax * t) / 4;
+      var yy = y(v);
+      s += '<line x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '" stroke="#262626" stroke-width="1"/>';
+      s += '<text x="' + (padL - 6) + '" y="' + (yy + 3.5) + '" text-anchor="end" font-size="10" fill="#737373">' +
+        (v >= 10000 ? Math.round(v / 1000) + 'k' : formatNumber(Math.round(v * 10) / 10)) + '</text>';
+    }
+
+    // 目標ライン(点線)
+    if (refY) {
+      var ry = y(refY);
+      s += '<line x1="' + padL + '" y1="' + ry + '" x2="' + (W - padR) + '" y2="' + ry + '" stroke="#a3a3a3" stroke-width="1" stroke-dasharray="6 4"/>';
+      s += '<text x="' + (W - padR) + '" y="' + (ry - 5) + '" text-anchor="end" font-size="10" fill="#a3a3a3">' + escapeHtml(refLabel || '') + '</text>';
+    }
+
+    // 折れ線
+    if (data.length > 1) {
+      var pts = data.map(function (d, i) { return x(i) + ',' + y(d[key]); }).join(' ');
+      s += '<polyline points="' + pts + '" fill="none" stroke="#fafafa" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+
+    // 点と値ラベル・日付ラベル
+    var labelEvery = Math.ceil(data.length / 6);
+    data.forEach(function (d, i) {
+      s += '<circle cx="' + x(i) + '" cy="' + y(d[key]) + '" r="4" fill="#fafafa"/>';
+      if (data.length <= 8) {
+        s += '<text x="' + x(i) + '" y="' + (y(d[key]) - 9) + '" text-anchor="middle" font-size="10" fill="#d4d4d4">' + formatNumber(d[key]) + '</text>';
+      }
+      if (i % labelEvery === 0 || i === data.length - 1) {
+        s += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="#737373">' + escapeHtml(d.date) + '</text>';
+      }
+    });
+
+    s += '</svg>';
+    s += '<p class="muted" style="text-align:right;font-size:0.75rem;">単位: ' + escapeHtml(unit) + '</p>';
+    return s;
+  }
+
+  // ============ アプリの状態 ============
+  var records = loadRecords();
+  var screen = { name: 'home' };
+  var selectState = { bodyPart: '胸' };
+  var recordState = null; // 記録入力画面の入力値
+  var chartState = { selected: '' };
+  var root = document.getElementById('root');
+
+  function setScreen(s) { screen = s; render(); window.scrollTo(0, 0); }
+
+  function addRecord(input) {
+    var record = {
+      id: generateId(),
+      date: todayString(),
+      bodyPart: input.bodyPart,
+      exerciseName: input.exerciseName,
+      weight: input.weight,
+      reps: input.reps,
+      sets: input.sets,
+      volume: calcVolume(input.weight, input.reps, input.sets),
+      estimatedOneRepMax: calcOneRepMax(input.weight, input.reps),
+      memo: input.memo,
+      createdAt: new Date().toISOString(),
+    };
+    records.push(record);
+    saveRecords(records);
+  }
+
+  function deleteRecord(id) {
+    records = records.filter(function (r) { return r.id !== id; });
+    saveRecords(records);
+  }
+
+  function showToast(text) {
+    var wrap = document.createElement('div');
+    wrap.className = 'toast-wrap';
+    wrap.innerHTML = '<div class="toast">' + escapeHtml(text) + '</div>';
+    document.body.appendChild(wrap);
+    setTimeout(function () { wrap.remove(); }, 1500);
+  }
+
+  function headerHtml(title, showBack) {
+    return '<header class="header">' +
+      (showBack ? '<button class="back" data-action="back">‹ 戻る</button>' : '<div class="spacer"></div>') +
+      '<h1>' + escapeHtml(title) + '</h1><div class="spacer"></div></header>';
+  }
+
+  // ============ ホーム画面 ============
+  function renderHome() {
+    var today = todayString();
+    var todayRecords = records.filter(function (r) { return r.date === today; });
+    var totalSets = todayRecords.reduce(function (s, r) { return s + r.sets; }, 0);
+    var totalVolume = todayRecords.reduce(function (s, r) { return s + r.volume; }, 0);
+
+    var recent = [];
+    records.slice().reverse().forEach(function (r) {
+      if (recent.length < 5 && recent.indexOf(r.exerciseName) === -1) recent.push(r.exerciseName);
+    });
+
+    var recentHtml = '';
+    if (recent.length > 0) {
+      recentHtml = '<div style="margin-top:1.5rem;">' +
+        '<p class="label" style="font-weight:500;">最近の種目</p>' +
+        '<div style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.5rem;">' +
+        recent.map(function (n) { return '<span class="recent-chip">' + escapeHtml(n) + '</span>'; }).join('') +
+        '</div></div>';
+    }
+
+    root.innerHTML =
+      '<div class="px screen" style="padding-top:2rem;">' +
+        '<p class="label" style="font-weight:500;">LiftLog</p>' +
+        '<h1 style="margin-top:0.25rem;font-size:1.5rem;font-weight:700;">' + formatDateJa(today) + '</h1>' +
+        '<div class="grid2" style="margin-top:1.5rem;">' +
+          '<div class="card"><p class="label">今日のセット数</p>' +
+            '<p class="tabular" style="margin-top:0.5rem;font-size:1.875rem;font-weight:700;">' + totalSets +
+            '<span style="margin-left:0.25rem;font-size:1rem;font-weight:500;color:#a3a3a3;">sets</span></p></div>' +
+          '<div class="card"><p class="label">今日のボリューム</p>' +
+            '<p class="tabular" style="margin-top:0.5rem;font-size:1.875rem;font-weight:700;">' + formatNumber(totalVolume) +
+            '<span style="margin-left:0.25rem;font-size:1rem;font-weight:500;color:#a3a3a3;">kg</span></p></div>' +
+        '</div>' +
+        recentHtml +
+        '<div class="stack-sm" style="margin-top:2rem;">' +
+          '<button class="btn-primary" data-action="go-select">トレーニングを記録する</button>' +
+          '<button class="btn-secondary" data-action="go-history">履歴を見る</button>' +
+          '<button class="btn-secondary" data-action="go-charts">グラフを見る</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // ============ 種目選択画面 ============
+  function renderSelect() {
+    var tabs = BODY_PARTS.map(function (p) {
+      return '<button class="tab' + (p === selectState.bodyPart ? ' active' : '') + '" data-action="tab" data-part="' + p + '">' + p + '</button>';
+    }).join('');
+
+    var customList = customExercises[selectState.bodyPart] || [];
+    var list = EXERCISES[selectState.bodyPart].map(function (n) {
+      return '<button class="exercise-btn" data-action="pick" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + '<span class="arrow">›</span></button>';
+    }).join('') +
+    customList.map(function (n) {
+      return '<div style="display:flex;gap:0.5rem;align-items:center;">' +
+        '<button class="exercise-btn" style="flex:1;" data-action="pick" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + '<span class="arrow">›</span></button>' +
+        '<button class="delete-btn" data-action="remove-exercise" data-name="' + escapeHtml(n) + '">✕</button>' +
+      '</div>';
+    }).join('') +
+    '<button class="btn-secondary small" data-action="add-exercise">＋ 種目を追加</button>';
+
+    root.innerHTML =
+      '<div class="screen">' + headerHtml('種目を選ぶ', true) +
+        '<div class="tabs">' + tabs + '</div>' +
+        '<div class="px stack-sm" style="margin-top:1rem;">' + list + '</div>' +
+      '</div>';
+  }
+
+  // ============ 記録入力画面 ============
+  function goRecord(bodyPart, exerciseName) {
+    var last = null;
+    records.forEach(function (r) {
+      if (r.exerciseName === exerciseName && (!last || r.createdAt > last.createdAt)) last = r;
+    });
+    recordState = {
+      bodyPart: bodyPart,
+      exerciseName: exerciseName,
+      last: last,
+      weight: last ? last.weight : 20,
+      reps: last ? last.reps : 10,
+      sets: last ? last.sets : 3,
+      memo: '',
+      savedCount: 0,
+    };
+    setScreen({ name: 'record' });
+  }
+
+  function stepperHtml(field, label, unit) {
+    return '<div class="card-sm"><p class="label">' + label + ' <span class="muted">(' + unit + ')</span></p>' +
+      '<div class="stepper">' +
+        '<button type="button" data-action="step" data-field="' + field + '" data-dir="-1">−</button>' +
+        '<input type="number" inputmode="decimal" id="input-' + field + '" value="' + recordState[field] + '"/>' +
+        '<button type="button" data-action="step" data-field="' + field + '" data-dir="1">+</button>' +
+      '</div></div>';
+  }
+
+  function renderRecord() {
+    var st = recordState;
+    var lastHtml = st.last
+      ? '<p class="tabular" style="margin-top:0.25rem;font-size:1.125rem;font-weight:600;">' +
+          st.last.weight + 'kg × ' + st.last.reps + '回 × ' + st.last.sets + 'セット' +
+          '<span class="muted" style="margin-left:0.5rem;font-size:0.875rem;font-weight:400;">(' + st.last.date + ')</span></p>'
+      : '<p class="muted" style="margin-top:0.25rem;font-size:1.125rem;">まだ記録がありません</p>';
+
+    var afterSaveHtml = st.savedCount > 0
+      ? '<p class="label" style="text-align:center;">今日この種目を ' + st.savedCount + ' 件記録しました。続けて記録もできます。</p>' +
+        '<button class="btn-secondary small" data-action="go-home">ホームに戻る</button>'
+      : '';
+
+    root.innerHTML =
+      '<div class="screen">' + headerHtml(st.exerciseName, true) +
+        '<div class="px stack" style="padding-top:1rem;">' +
+          '<div class="card-sm" style="background:#0a0a0a;border:1px solid #262626;"><p class="label">前回の記録</p>' + lastHtml + '</div>' +
+          stepperHtml('weight', '重量', 'kg') +
+          stepperHtml('reps', '回数', 'reps') +
+          stepperHtml('sets', 'セット数', 'sets') +
+          '<p class="tabular label" style="text-align:center;">ボリューム: <span id="volume-preview" style="font-weight:600;color:#fff;">' +
+            formatNumber(calcVolume(st.weight, st.reps, st.sets)) + '</span> kg</p>' +
+          '<div class="card-sm"><p class="label">メモ(任意)</p>' +
+            '<textarea class="memo" rows="2" id="input-memo" placeholder="フォーム意識、キツさなど">' + escapeHtml(st.memo) + '</textarea></div>' +
+          '<button class="btn-primary" data-action="save">記録する</button>' +
+          afterSaveHtml +
+        '</div>' +
+      '</div>';
+
+    // 手入力時は画面を作り直さず、値とボリューム表示だけ更新(入力中にキーボードが閉じないように)
+    ['weight', 'reps', 'sets'].forEach(function (field) {
+      var el = document.getElementById('input-' + field);
+      el.addEventListener('input', function () {
+        var v = Number(el.value);
+        recordState[field] = isFinite(v) ? v : 0;
+        document.getElementById('volume-preview').textContent =
+          formatNumber(calcVolume(recordState.weight, recordState.reps, recordState.sets));
+      });
+    });
+    document.getElementById('input-memo').addEventListener('input', function (e) {
+      recordState.memo = e.target.value;
+    });
+  }
+
+  // ============ 履歴画面 ============
+  function renderHistory() {
+    var body;
+    if (records.length === 0) {
+      body = '<p class="center-empty">まだ記録がありません。<br/>ホームから記録を始めましょう。</p>';
+    } else {
+      var dates = [];
+      records.forEach(function (r) { if (dates.indexOf(r.date) === -1) dates.push(r.date); });
+      dates.sort().reverse();
+
+      body = '<button class="btn-secondary small" style="margin-bottom:1rem;" data-action="csv">CSVで出力する</button>' +
+        dates.map(function (date) {
+          var dayRecords = records
+            .filter(function (r) { return r.date === date; })
+            .sort(function (a, b) { return b.createdAt < a.createdAt ? -1 : 1; });
+          var dayVolume = dayRecords.reduce(function (s, r) { return s + r.volume; }, 0);
+
+          var items = dayRecords.map(function (r) {
+            return '<div class="card-sm"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">' +
+              '<div>' +
+                '<p style="font-weight:600;">' + escapeHtml(r.exerciseName) + '<span class="chip">' + escapeHtml(r.bodyPart) + '</span></p>' +
+                '<p class="tabular" style="margin-top:0.25rem;font-size:1.125rem;font-weight:700;">' +
+                  r.weight + 'kg × ' + r.reps + '回 × ' + r.sets + 'セット</p>' +
+                '<p class="tabular label" style="margin-top:0.25rem;">ボリューム ' + formatNumber(r.volume) + ' kg</p>' +
+                (r.memo ? '<p class="label" style="margin-top:0.25rem;">📝 ' + escapeHtml(r.memo) + '</p>' : '') +
+              '</div>' +
+              '<button class="delete-btn" data-action="delete" data-id="' + r.id + '">削除</button>' +
+            '</div></div>';
+          }).join('');
+
+          return '<section style="margin-bottom:1.5rem;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
+              '<h2 style="font-size:1rem;font-weight:700;">' + formatDateJa(date) + '</h2>' +
+              '<p class="tabular label">計 ' + formatNumber(dayVolume) + ' kg</p>' +
+            '</div><div class="stack-sm" style="margin-top:0.5rem;gap:0.5rem;">' + items + '</div></section>';
+        }).join('');
+    }
+
+    root.innerHTML = '<div class="screen">' + headerHtml('履歴', true) +
+      '<div class="px" style="padding-top:1rem;">' + body + '</div></div>';
+  }
+
+  // ============ グラフ画面 ============
+  function renderCharts() {
+    var body;
+    if (records.length === 0) {
+      body = '<p class="center-empty">まだ記録がありません。<br/>記録するとここに成長グラフが表示されます。</p>';
+    } else {
+      var names = [];
+      records.slice().reverse().forEach(function (r) {
+        if (names.indexOf(r.exerciseName) === -1) names.push(r.exerciseName);
+      });
+      if (!chartState.selected || names.indexOf(chartState.selected) === -1) chartState.selected = names[0];
+
+      var options = names.map(function (n) {
+        return '<option value="' + escapeHtml(n) + '"' + (n === chartState.selected ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      }).join('');
+
+      var selData = aggregateByDate(records.filter(function (r) { return r.exerciseName === chartState.selected; }));
+      var benchData = aggregateByDate(records.filter(function (r) { return r.exerciseName === 'ベンチプレス'; }));
+
+      body =
+        '<div class="card-sm"><p class="label">種目を選ぶ</p>' +
+          '<select class="exercise-select" id="chart-select">' + options + '</select></div>' +
+        '<div class="card-sm"><p style="font-size:0.875rem;font-weight:600;color:#d4d4d4;">' + escapeHtml(chartState.selected) + ' 最大重量の推移</p>' +
+          lineChartSvg(selData, 'maxWeight', 'kg') + '</div>' +
+        '<div class="card-sm"><p style="font-size:0.875rem;font-weight:600;color:#d4d4d4;">' + escapeHtml(chartState.selected) + ' 総ボリュームの推移</p>' +
+          lineChartSvg(selData, 'volume', 'kg') + '</div>' +
+        '<div class="card-sm"><p style="font-size:0.875rem;font-weight:600;color:#d4d4d4;">ベンチプレス 推定1RMの推移</p>' +
+          lineChartSvg(benchData, 'oneRM', 'kg', 100, '目標 100kg') + '</div>';
+    }
+
+    root.innerHTML = '<div class="screen">' + headerHtml('グラフ', true) +
+      '<div class="px stack" style="padding-top:1rem;">' + body + '</div></div>';
+
+    var sel = document.getElementById('chart-select');
+    if (sel) {
+      sel.addEventListener('change', function () {
+        chartState.selected = sel.value;
+        render();
+      });
+    }
+  }
+
+  // ============ 画面の切り替え ============
+  function render() {
+    if (screen.name === 'home') renderHome();
+    else if (screen.name === 'select') renderSelect();
+    else if (screen.name === 'record') renderRecord();
+    else if (screen.name === 'history') renderHistory();
+    else if (screen.name === 'charts') renderCharts();
+  }
+
+  // ボタンのクリックをまとめて処理
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+
+    if (action === 'go-select') setScreen({ name: 'select' });
+    else if (action === 'go-history') setScreen({ name: 'history' });
+    else if (action === 'go-charts') setScreen({ name: 'charts' });
+    else if (action === 'go-home') setScreen({ name: 'home' });
+    else if (action === 'back') {
+      setScreen(screen.name === 'record' ? { name: 'select' } : { name: 'home' });
+    }
+    else if (action === 'tab') {
+      selectState.bodyPart = btn.getAttribute('data-part');
+      render();
+    }
+    else if (action === 'pick') {
+      goRecord(selectState.bodyPart, btn.getAttribute('data-name'));
+    }
+    else if (action === 'step') {
+      var field = btn.getAttribute('data-field');
+      var dir = Number(btn.getAttribute('data-dir'));
+      var step = field === 'weight' ? 2.5 : 1;
+      var min = field === 'weight' ? 0 : 1;
+      recordState[field] = Math.max(min, Math.round((recordState[field] + dir * step) * 10) / 10);
+      document.getElementById('input-' + field).value = recordState[field];
+      document.getElementById('volume-preview').textContent =
+        formatNumber(calcVolume(recordState.weight, recordState.reps, recordState.sets));
+    }
+    else if (action === 'save') {
+      var st = recordState;
+      if (st.weight < 0 || st.reps <= 0 || st.sets <= 0) {
+        alert('重量は0以上、回数とセット数は1以上を入力してください');
+        return;
+      }
+      addRecord({
+        bodyPart: st.bodyPart, exerciseName: st.exerciseName,
+        weight: st.weight, reps: st.reps, sets: st.sets, memo: st.memo.trim(),
+      });
+      st.memo = '';
+      st.savedCount += 1;
+      st.last = records[records.length - 1];
+      render();
+      showToast('記録しました ✓');
+    }
+    else if (action === 'delete') {
+      var id = btn.getAttribute('data-id');
+      var rec = records.filter(function (r) { return r.id === id; })[0];
+      if (!rec) return;
+      var ok = window.confirm('この記録を削除しますか?\n' + rec.exerciseName + ' ' + rec.weight + 'kg × ' + rec.reps + '回 × ' + rec.sets + 'セット');
+      if (ok) { deleteRecord(id); render(); }
+    }
+    else if (action === 'add-exercise') {
+      var newName = window.prompt('「' + selectState.bodyPart + '」に追加する種目名を入力してください');
+      if (!newName) return;
+      newName = newName.trim();
+      if (!newName) return;
+      if (exercisesFor(selectState.bodyPart).indexOf(newName) !== -1) {
+        alert('同じ名前の種目がすでにあります');
+        return;
+      }
+      if (!customExercises[selectState.bodyPart]) customExercises[selectState.bodyPart] = [];
+      customExercises[selectState.bodyPart].push(newName);
+      saveCustomExercises(customExercises);
+      render();
+    }
+    else if (action === 'remove-exercise') {
+      var exName = btn.getAttribute('data-name');
+      if (!window.confirm('「' + exName + '」をリストから削除しますか?\n(過去の記録は消えません)')) return;
+      customExercises[selectState.bodyPart] = (customExercises[selectState.bodyPart] || []).filter(function (x) { return x !== exName; });
+      saveCustomExercises(customExercises);
+      render();
+    }
+    else if (action === 'csv') {
+      downloadCsv(records);
+    }
+  });
+
+  // 起動
+  render();
+  </script>
+</body>
+</html>
